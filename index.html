@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מצב המערכת | חשבונית ידידותית</title>
+<meta name="description" content="מצב המערכת של חשבונית ידידותית. העמוד יושב בשרת נפרד וזמין גם כשהאתר לא זמין.">
+<meta name="robots" content="noindex">
+<style>
+:root{--ink:#1F232B;--muted:#5A5F6B;--line:#E8DDD0;--ok:#304A24;--okbg:#EEF4E8;--bad:#742626;--badbg:#FBEDEB;--warn:#7D480A;--warnbg:#FDF5E4}
+*{box-sizing:border-box}
+body{margin:0;background:#F7F2EB;color:var(--ink);font:17px/1.6 Heebo,"Segoe UI",Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px 20px 56px}
+.brand{font-weight:700;color:#A94E16;margin:0 0 24px}
+.state{border-radius:20px;padding:28px 24px;background:var(--warnbg);color:var(--warn)}
+.state.ok{background:var(--okbg);color:var(--ok)}
+.state.bad{background:var(--badbg);color:var(--bad)}
+h1{font-size:28px;line-height:1.25;margin:0 0 8px}
+.state p{margin:0}
+.state p+p{margin-top:12px}
+h2{font-size:19px;margin:36px 0 8px}
+dl{margin:0}
+dl div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--ink)}dd{margin:0;font-weight:700}
+dd.ok{color:var(--ok)}dd.bad{color:var(--bad)}
+p.small{color:var(--muted);font-size:15px;margin:16px 0 0}
+a{color:#A94E16;display:inline-block;padding:8px 0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<p class="brand">חשבונית ידידותית</p>
+<section class="state" id="state" aria-live="polite">
+<h1 id="title">בודקים את מצב המערכת</h1>
+<p id="text">התוצאה תופיע כאן בעוד רגע.</p>
+<p id="stamp"></p>
+</section>
+<section id="parts" hidden>
+<h2>חלקי המערכת</h2>
+<dl id="list"></dl>
+</section>
+<h2>קיבלתם תשלום בזמן תקלה?</h2>
+<p>הוציאו ללקוח קבלה מיד, מפנקס קבלות כרוך וממוספר מראש, ותנו לו עותק. ודאו שמספרי הפנקס לא חופפים למספרים שהפקתם במערכת.</p>
+<p>אין לכם פנקס? השיגו אחד מיד, ובינתיים רשמו תאריך, סכום, שם הלקוח ואמצעי תשלום. רשימה כזו אינה קבלה.</p>
+<p>כשהמערכת חוזרת, אל תפיקו קבלה נוספת על תשלום שכבר קיבל קבלה ידנית. לגבי רישום הקבלות הידניות, חשבוניות מס ומועדי דיווח, דברו עם מייצג המס שלכם.</p>
+<p class="small">העמוד הזה יושב בשרת נפרד מהאתר, ולכן הוא זמין גם כשהאתר לא זמין. המצב נבדק אוטומטית כמה פעמים בשעה.</p>
+<p><a href="https://friendlyinvoice.co.il">לאתר חשבונית ידידותית</a><br><a href="mailto:support@friendlyinvoice.co.il">support@friendlyinvoice.co.il</a></p>
+</main>
+<script>
+var NAMES={site:"האתר",database:"מסד הנתונים",storage:"קבצים",auth:"התחברות"};
+function $(i){return document.getElementById(i)}
+function show(cls,title,text,stamp){$("state").className="state "+cls;$("title").textContent=title;$("text").textContent=text;$("stamp").textContent=stamp||""}
+function when(iso){return new Date(iso).toLocaleString("he-IL",{timeZone:"Asia/Jerusalem",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}
+function get(f){
+  // The raw host serves a new commit within minutes, without a Pages build.
+  return fetch("https://raw.githubusercontent.com/AsafK1981/friendlyinvoice-status/main/"+f+"?t="+Date.now(),{cache:"no-store"})
+    .then(function(r){if(!r.ok)throw 0;return r.json()})
+    .catch(function(){return fetch(f+"?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()})});
+}
+function load(){
+  Promise.all([get("status.json"),get("incident.json").catch(function(){return{active:false}})]).then(function(a){
+    var s=a[0],n=a[1],age=(Date.now()-Date.parse(s.checkedAt))/6e4,stamp="נבדק לאחרונה: "+when(s.checkedAt);
+    var fresh=age>=-5&&age<180;
+    if(n.active)show(n.level==="notice"?"":"bad",n.title,n.text,"עודכן: "+when(n.updatedAt));
+    else if(!fresh)show("","אין כרגע בדיקה עדכנית","הבדיקה האוטומטית לא רצה לאחרונה, ולכן המצב לא ידוע. נסו להיכנס לאתר.",stamp);
+    else if(s.ok)show("ok","המערכת פועלת כרגיל","אפשר להתחבר, להפיק מסמכים ולשלוח אותם.",stamp);
+    else show("bad","יש תקלה במערכת","זיהינו תקלה. עדכונים יופיעו בעמוד הזה.",stamp);
+    $("parts").hidden=!fresh;$("list").textContent="";
+    Object.keys(NAMES).forEach(function(k){if(!(k in s.checks))return;var d=document.createElement("div"),t=document.createElement("dt"),v=document.createElement("dd");t.textContent=NAMES[k];v.textContent=s.checks[k]?"תקין":"תקלה";v.className=s.checks[k]?"ok":"bad";d.append(t,v);$("list").append(d)});
+  }).catch(function(){show("","לא הצלחנו לטעון את המצב","נסו לרענן את העמוד בעוד כמה דקות.")});
+}
+load();setInterval(function(){if(!document.hidden)load()},3e5);
+</script>
+</body>
+</html>
